@@ -127,8 +127,9 @@ object WebParse {
             val u = cands.filter { under(it.link.url) }
             if (u.size >= 2) cands = u
         }
-        val seenUrl = HashSet<String>(); val seenNum = HashSet<Double>()
-        return cands.filter { seenUrl.add(key(it.link.url)) && seenNum.add(it.n) }
+        // Solo se quitan direcciones repetidas: mismo numero puede ser otra parte o temporada
+        val seenUrl = HashSet<String>()
+        return cands.filter { seenUrl.add(key(it.link.url)) }
             .map { c -> Chapter(c.link.url, chapterName(c.link.text, c.n), c.n, chapterDate(c.link.text)) }
             .sortedByDescending { it.number }
     }
