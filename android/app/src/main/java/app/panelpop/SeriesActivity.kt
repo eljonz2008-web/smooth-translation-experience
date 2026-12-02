@@ -75,6 +75,15 @@ class SeriesActivity : Activity() {
         list.adapter = adapter
         list.setOnItemClickListener { _, _, p, _ -> adapter.items.getOrNull(p - 1)?.let { read(it) } }
         list.setOnItemLongClickListener { _, _, p, _ -> adapter.items.getOrNull(p - 1)?.let { toggleRead(it) }; true }
+        root.addView(list, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        // Barra superior transparente encima del fondo (se vuelve sólida al bajar)
+        val (b, t) = ui.topBar("", { finish() },
+            ui.iconAction(Icons.REFRESH) { load() },
+            ui.iconAction(Icons.GLOBE) { openWeb() }, bg = 0)
+        bar = b; barTitle = t; barTitle.visibility = View.INVISIBLE; barTitle.textSize = 18f
+        root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        // Despues de crear la barra: antes la tocaba sin inicializar y la app se cerraba
         list.setOnScrollListener(object : AbsListView.OnScrollListener {
             override fun onScrollStateChanged(v: AbsListView, st: Int) {}
             override fun onScroll(v: AbsListView, first: Int, visible: Int, total: Int) {
@@ -84,14 +93,6 @@ class SeriesActivity : Activity() {
                 barTitle.visibility = if (solid) View.VISIBLE else View.INVISIBLE
             }
         })
-        root.addView(list, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-
-        // Barra superior transparente encima del fondo (se vuelve sólida al bajar)
-        val (b, t) = ui.topBar("", { finish() },
-            ui.iconAction(Icons.REFRESH) { load() },
-            ui.iconAction(Icons.GLOBE) { openWeb() }, bg = 0)
-        bar = b; barTitle = t; barTitle.visibility = View.INVISIBLE; barTitle.textSize = 18f
-        root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
         // Botón flotante «Reanudar», como en Mihon
         fab = LinearLayout(this).apply {
@@ -220,11 +221,16 @@ class SeriesActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::scraper.isInitialized) return
         if (needsReload) { needsReload = false; load() }
         refresh()
     }
 
-    override fun onDestroy() { scraper.cancel(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() {
+        if (::scraper.isInitialized) scraper.cancel()
+        if (::web.isInitialized) web.destroy()
+        super.onDestroy()
+    }
 
     private fun load() {
         spin.visibility = View.VISIBLE; webBtn.visibility = View.GONE; freshList = false
@@ -247,7 +253,7 @@ class SeriesActivity : Activity() {
         spin.visibility = View.GONE; statusView.text = ""
         if (res != null) {
             val chs = WebParse.chapters(res.url.ifEmpty { series.url }, res.links)
-            if (chs.isNotEmpty()) series.chapters = chs
+            if (chs.isNotEmpty() && (!freshList || chs.size >= series.chapters.size)) { series.chapters = chs; freshList = true }
             applyInfo(res, save = true)
         }
         refresh()
